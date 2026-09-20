@@ -41,6 +41,7 @@ import org.openintegrationengine.tlsmanager.shared.models.ClientAuthMode;
 import org.openintegrationengine.tlsmanager.shared.models.ConnectionTestResult;
 import org.openintegrationengine.tlsmanager.shared.models.RevocationMode;
 import org.openintegrationengine.tlsmanager.shared.models.SubjectDnValidationMode;
+import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
 import org.openintegrationengine.tlsmanager.shared.properties.TLSConnectorProperties;
 import org.openintegrationengine.tlsmanager.shared.servlet.TLSServletInterface;
 
@@ -675,13 +676,17 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
                 PlatformUI.MIRTH_FRAME.setSaveEnabled(true);
             };
 
+            Supplier<List<TrustedCertificate>> certSupplier = () -> {
+                return PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
+                    .getTrustedCertificates();
+            };
+
             Supplier<Set<String>> dataSupplier = () -> {
-                var certs = PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
-                    .getPublicCertificates()
+                return certSupplier.get()
                     .stream()
+                    .map(TrustedCertificate::getAlias)
                     .sorted()
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-                return certs;
             };
 
             new MultiSelectDialog(
@@ -690,7 +695,8 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
                 properties.isTrustSystemTruststore(),
                 "[JVM Truststore]",
                 completionConsumer,
-                dataSupplier
+                dataSupplier,
+                certSupplier
             );
         });
         clientModeLayoutComponents.add(trustedServerCertsButton);
@@ -730,20 +736,25 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
 
             var currentCertificateAlias = properties.getClientCertificateAlias();
 
+            Supplier<List<TrustedCertificate>> certSupplier = () -> {
+                return PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
+                    .getLocalCertificates();
+            };
+
             Supplier<Set<String>> dataSupplier = () -> {
-                var certs = PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
-                    .getClientCertificates()
+                return certSupplier.get()
                     .stream()
+                    .map(TrustedCertificate::getAlias)
                     .sorted()
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-                return certs;
             };
 
             new SingleSelectDialog(
                 "Client Certificate Picker",
                 currentCertificateAlias,
                 dataSupplier,
-                completionConsumer
+                completionConsumer,
+                certSupplier
             );
         });
         clientModeLayoutComponents.add(clientCertButton);
@@ -767,20 +778,26 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
             };
 
             var currentCertificateAlias = properties.getServerCertificateAlias();
+
+            Supplier<List<TrustedCertificate>> certSupplier = () -> {
+                return PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
+                    .getLocalCertificates();
+            };
+
             Supplier<Set<String>> dataSupplier = () -> {
-                var certs = PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
-                    .getClientCertificates()
+                return certSupplier.get()
                     .stream()
+                    .map(TrustedCertificate::getAlias)
                     .sorted()
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-                return certs;
             };
 
             new SingleSelectDialog(
                 "Server Certificate Picker",
                 currentCertificateAlias,
                 dataSupplier,
-                completionConsumer
+                completionConsumer,
+                certSupplier
             );
         });
         serverModeLayoutComponents.add(serverCertificateButton);
@@ -830,13 +847,17 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
                 PlatformUI.MIRTH_FRAME.setSaveEnabled(true);
             };
 
+            Supplier<List<TrustedCertificate>> certSupplier = () -> {
+                return PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
+                    .getTrustedCertificates();
+            };
+
             Supplier<Set<String>> dataSupplier = () -> {
-                var certs = PlatformUI.MIRTH_FRAME.mirthClient.getServlet(TLSServletInterface.class)
-                    .getPublicCertificates()
+                return certSupplier.get()
                     .stream()
+                    .map(TrustedCertificate::getAlias)
                     .sorted()
                     .collect(Collectors.toCollection(LinkedHashSet::new));
-                return certs;
             };
 
             new MultiSelectDialog(
@@ -845,7 +866,8 @@ public class TLSConnectorPanel extends AbstractConnectorPropertiesPanel {
                 properties.isTrustSystemTruststore(),
                 "[Server default]",
                 completionConsumer,
-                dataSupplier
+                dataSupplier,
+                certSupplier
             );
         });
         serverModeLayoutComponents.add(trustedClientCertsButton);

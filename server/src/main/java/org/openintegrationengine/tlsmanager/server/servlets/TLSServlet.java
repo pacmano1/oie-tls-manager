@@ -20,9 +20,12 @@ import org.openintegrationengine.tlsmanager.server.CertificateService;
 import org.openintegrationengine.tlsmanager.server.TLSServicePlugin;
 import org.openintegrationengine.tlsmanager.server.WebServiceService;
 import org.openintegrationengine.tlsmanager.shared.TLSPluginConstants;
+import org.openintegrationengine.tlsmanager.shared.models.BackupData;
 import org.openintegrationengine.tlsmanager.shared.models.ConnectionTestResult;
 import org.openintegrationengine.tlsmanager.shared.models.LocalCertificate;
 import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
+
+import java.time.Instant;
 import org.openintegrationengine.tlsmanager.shared.servlet.TLSServletInterface;
 
 import javax.servlet.http.HttpServletRequest;
@@ -132,6 +135,53 @@ public class TLSServlet extends MirthServlet implements TLSServletInterface {
     @Override
     public void setTrustedCertificates(List<TrustedCertificate> trustedCertificates) {
         certificateService.setTrustedCertificates(trustedCertificates);
+    }
+
+    @Override
+    public BackupData backup() {
+        // Get certificates and strip channelsInUse (it's derived data, will be recomputed)
+        var trustedCertificates = certificateService.getEncodedTrustedCertificates()
+            .stream()
+            .map(cert -> {
+                var cleaned = new TrustedCertificate(cert.getAlias());
+                cleaned.setCertificate(cert.getCertificate());
+                return cleaned;
+            })
+            .toList();
+
+        var localCertificates = certificateService.getEncodedLocalCertificates()
+            .stream()
+            .map(cert -> (LocalCertificate) cert)
+            .map(cert -> {
+                var cleaned = new LocalCertificate(cert.getAlias());
+                cleaned.setCertificate(cert.getCertificate());
+                cleaned.setKey(cert.getKey());
+                return cleaned;
+            })
+            .toList();
+
+        return new BackupData(
+            Instant.now().toString(),
+            trustedCertificates,
+            localCertificates
+        );
+    }
+
+    @Override
+    public void restore(BackupData backupData) {
+        log.info("Restoring backup from {}", backupData.getExportedAt());
+
+        if (backupData.getTrustedCertificates() != null) {
+            log.info("Restoring {} trusted certificates", backupData.getTrustedCertificates().size());
+            certificateService.setTrustedCertificates(backupData.getTrustedCertificates());
+        }
+
+        if (backupData.getLocalCertificates() != null) {
+            log.info("Restoring {} local certificates", backupData.getLocalCertificates().size());
+            certificateService.setLocalCertificates(backupData.getLocalCertificates());
+        }
+
+        log.info("Backup restore complete");
     }
 
     @Override

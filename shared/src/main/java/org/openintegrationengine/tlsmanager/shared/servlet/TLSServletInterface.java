@@ -25,6 +25,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.glassfish.jersey.media.multipart.FormDataParam;
 import org.openintegrationengine.tlsmanager.shared.TLSPluginConstants;
+import org.openintegrationengine.tlsmanager.shared.models.BackupData;
 import org.openintegrationengine.tlsmanager.shared.models.ConnectionTestResult;
 import org.openintegrationengine.tlsmanager.shared.models.LocalCertificate;
 import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
@@ -214,6 +215,43 @@ public interface TLSServletInterface extends BaseServletInterface {
             @Content(mediaType = MediaType.APPLICATION_JSON)
         })
         List<TrustedCertificate> trustedCertificates
+    );
+
+    @GET
+    @Path("/backup")
+    @Produces({APPLICATION_XML, APPLICATION_JSON})
+    @ApiResponse(
+        responseCode = "200",
+        description = "Export all certificates for backup",
+        content = {
+            @Content(mediaType = APPLICATION_JSON, schema = @Schema(implementation = BackupData.class)),
+            @Content(mediaType = APPLICATION_XML, schema = @Schema(implementation = BackupData.class))
+        })
+    @MirthOperation(
+        name = "backupCertificates",
+        display = "Backup all certificates",
+        type = Operation.ExecuteType.ASYNC
+    )
+    BackupData backup();
+
+    @POST
+    @Path("/restore")
+    @Consumes({APPLICATION_XML, APPLICATION_JSON})
+    @io.swagger.v3.oas.annotations.Operation(
+        summary = "Restore certificates from a backup"
+    )
+    @MirthOperation(
+        name = "restoreCertificates",
+        display = "Restore certificates from backup",
+        type = Operation.ExecuteType.ASYNC
+    )
+    void restore(
+        @Param("backupData")
+        @RequestBody(description = "The backup data to restore.", required = true, content = {
+            @Content(mediaType = MediaType.APPLICATION_XML),
+            @Content(mediaType = MediaType.APPLICATION_JSON)
+        })
+        BackupData backupData
     );
 
     @GET

@@ -21,16 +21,21 @@ export default function CertificateCard({ certificate, onViewDetails, onExport, 
   } = certificate
 
   return (
-    <Paper variant="outlined" sx={{
-      p: 2,
-      borderRadius: 2,
-      height: '100%',
-      width: '100%',
-      maxWidth: '100%',
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden',
-    }}>
+    <Paper
+      variant="outlined"
+      data-testid={`certificate-item-${certificate.alias}`}
+      onDoubleClick={() => onViewDetails?.(certificate)}
+      sx={{
+        p: 2,
+        borderRadius: 2,
+        height: '100%',
+        width: '100%',
+        maxWidth: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
       {/* Main Content Area - grows to fill available space */}
       <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Stack spacing={2}>
@@ -176,6 +181,7 @@ export default function CertificateCard({ certificate, onViewDetails, onExport, 
             startIcon={<ShieldOutlinedIcon fontSize="small" />}
             onClick={() => onViewDetails?.(certificate)}
             fullWidth
+            data-testid={`view-details-${certificate.alias}`}
             sx={{
               fontSize: '0.75rem',
               py: 0.5,
@@ -210,6 +216,7 @@ export default function CertificateCard({ certificate, onViewDetails, onExport, 
               startIcon={<EditOutlinedIcon fontSize="small" />}
               onClick={() => onEditAlias?.(certificate)}
               fullWidth
+              data-testid={`edit-alias-${certificate.alias}`}
               sx={{
                 fontSize: '0.75rem',
                 py: 0.5,
@@ -229,6 +236,7 @@ export default function CertificateCard({ certificate, onViewDetails, onExport, 
               startIcon={<DeleteOutlinedIcon fontSize="small" />}
               onClick={() => onRemove?.(certificate)}
               fullWidth
+              data-testid={`remove-${certificate.alias}`}
               sx={{
                 fontSize: '0.75rem',
                 py: 0.5,

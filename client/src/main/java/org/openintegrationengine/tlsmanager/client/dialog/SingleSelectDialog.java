@@ -9,6 +9,8 @@ import com.mirth.connect.client.ui.RefreshTableModel;
 import com.mirth.connect.client.ui.UIConstants;
 import net.miginfocom.swing.MigLayout;
 
+import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
+
 import javax.swing.AbstractCellEditor;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
@@ -19,6 +21,7 @@ import javax.swing.table.TableModel;
 import java.awt.Component;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -37,7 +40,17 @@ public class SingleSelectDialog extends AbstractDialog {
         Supplier<Set<String>> dataSupplier,
         Consumer<String> onSaveConsumer
     ) {
-        super(windowTitle, dataSupplier, false);
+        this(windowTitle, selectedOption, dataSupplier, onSaveConsumer, null);
+    }
+
+    public SingleSelectDialog(
+        String windowTitle,
+        String selectedOption,
+        Supplier<Set<String>> dataSupplier,
+        Consumer<String> onSaveConsumer,
+        Supplier<List<TrustedCertificate>> certificateSupplier
+    ) {
+        super(windowTitle, dataSupplier, false, certificateSupplier);
 
         this.selectedOption = selectedOption;
         this.onSaveConsumer = onSaveConsumer;
@@ -71,6 +84,9 @@ public class SingleSelectDialog extends AbstractDialog {
         };
         optionsTable.setModel(tableModel);
         formatTable();
+
+        // Enable row selection for detail panel updates
+        optionsTable.setRowSelectionAllowed(true);
 
         optionsTable.addMouseListener(new MouseAdapter() {
             @Override
@@ -114,6 +130,12 @@ public class SingleSelectDialog extends AbstractDialog {
 
     @Override
     protected void handleDataFetchResult(Set<String> options) {
+        // Populate certificate map if supplier is available
+        if (certificateSupplier != null) {
+            var certificates = certificateSupplier.get();
+            populateCertificateMap(certificates);
+        }
+
         var data = new Object[options.size()][2];
 
         int i = 0;

@@ -683,3 +683,34 @@ export function clearInternalStore() {
 export function getInternalStore() {
   return { ...internalStore }
 }
+
+/**
+ * Export all certificates for backup
+ * @returns {Promise<Object>} Backup data object
+ */
+export async function fetchBackup() {
+  try {
+    const response = await api.get('/api/tlsmanager/backup')
+    return response.data
+  } catch (error) {
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to create backup'
+    notificationService.showError(errorMessage)
+    throw new Error(errorMessage)
+  }
+}
+
+/**
+ * Restore certificates from backup
+ * @param {Object} backupData - The backup data to restore
+ * @returns {Promise<void>}
+ */
+export async function restoreBackup(backupData) {
+  try {
+    await api.post('/api/tlsmanager/restore', backupData)
+    notificationService.showSuccess('Backup restored successfully')
+  } catch (error) {
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to restore backup'
+    notificationService.showError(errorMessage)
+    throw new Error(errorMessage)
+  }
+}

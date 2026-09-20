@@ -34,18 +34,32 @@ public class DatabaseTrustStoreBackend implements TrustStoreBackend {
     public boolean persist(byte[] keystore) {
         var encoder = Base64.getEncoder();
         var b64Keystore = encoder.encodeToString(keystore);
-        configurationController.saveProperty(TLSPluginConstants.PLUGIN_POINTNAME, databaseColumn, b64Keystore);
+        configurationController.saveProperty(TLSPluginConstants.CERTIFICATE_STORAGE_CATEGORY, databaseColumn, b64Keystore);
         return false;
     }
 
     @Override
     public void init() {
-        var keystoreBytes = configurationController.getProperty(TLSPluginConstants.PLUGIN_POINTNAME, databaseColumn);
+        // Check if data exists under the new category
+        var keystoreBytes = configurationController.getProperty(TLSPluginConstants.CERTIFICATE_STORAGE_CATEGORY, databaseColumn);
         if (keystoreBytes != null) {
             log.debug("Using existing keystore from config column {}", databaseColumn);
             return;
         }
 
+        // Migration: check if data exists under the old category (plugin name)
+        // Prior versions stored certificates under PLUGIN_POINTNAME which gets deleted on uninstall
+        var legacyKeystoreBytes = configurationController.getProperty(TLSPluginConstants.PLUGIN_POINTNAME, databaseColumn);
+        if (legacyKeystoreBytes != null) {
+            log.info("Migrating keystore {} from legacy category '{}' to '{}'",
+                databaseColumn, TLSPluginConstants.PLUGIN_POINTNAME, TLSPluginConstants.CERTIFICATE_STORAGE_CATEGORY);
+            configurationController.saveProperty(TLSPluginConstants.CERTIFICATE_STORAGE_CATEGORY, databaseColumn, legacyKeystoreBytes);
+            // Remove from old category to clean up
+            configurationController.removeProperty(TLSPluginConstants.PLUGIN_POINTNAME, databaseColumn);
+            return;
+        }
+
+        // No existing data - create new empty keystore
         try {
             var keystore = KeyStore.getInstance(TLSPluginConstants.PKCS12);
             keystore.load(null, new char[0]);
@@ -64,7 +78,7 @@ public class DatabaseTrustStoreBackend implements TrustStoreBackend {
     @Override
     public byte[] load() {
         var decoder = Base64.getDecoder();
-        var keystoreBytes = configurationController.getProperty(TLSPluginConstants.PLUGIN_POINTNAME, databaseColumn);
+        var keystoreBytes = configurationController.getProperty(TLSPluginConstants.CERTIFICATE_STORAGE_CATEGORY, databaseColumn);
         return decoder.decode(keystoreBytes);
     }
 

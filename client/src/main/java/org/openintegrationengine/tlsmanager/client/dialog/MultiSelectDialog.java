@@ -10,11 +10,14 @@ import com.mirth.connect.client.ui.UIConstants;
 import com.mirth.connect.client.ui.components.MirthTriStateCheckBox;
 import net.miginfocom.swing.MigLayout;
 
+import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
+
 import javax.swing.DefaultCellEditor;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.ListSelectionModel;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
@@ -26,6 +29,7 @@ import java.awt.event.MouseEvent;
 import java.util.Collections;
 import java.util.EventObject;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -53,7 +57,19 @@ public class MultiSelectDialog extends AbstractDialog {
         BiConsumer<Boolean, Set<String>> onSaveConsumer,
         Supplier<Set<String>> dataSupplier
     ) {
-        super(windowTitle, dataSupplier, true);
+        this(windowTitle, selectedOptions, isDefaultSelected, defaultValue, onSaveConsumer, dataSupplier, null);
+    }
+
+    public MultiSelectDialog(
+        String windowTitle,
+        Set<String> selectedOptions,
+        boolean isDefaultSelected,
+        String defaultValue,
+        BiConsumer<Boolean, Set<String>> onSaveConsumer,
+        Supplier<Set<String>> dataSupplier,
+        Supplier<List<TrustedCertificate>> certificateSupplier
+    ) {
+        super(windowTitle, dataSupplier, true, certificateSupplier);
 
         this.selectedOptions = Objects.requireNonNullElseGet(selectedOptions, Collections::emptySet);
 
@@ -106,6 +122,10 @@ public class MultiSelectDialog extends AbstractDialog {
         optionsTable.setModel(tableModel);
         formatTable();
 
+        // Enable row selection for detail panel updates
+        optionsTable.setRowSelectionAllowed(true);
+        optionsTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
         unknownOptionsPanel = new JTextArea();
         unknownOptionsPanel.setEditable(false);
         unknownOptionsPanel.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -128,10 +148,8 @@ public class MultiSelectDialog extends AbstractDialog {
     @Override
     protected final void initLayout() {
         super.initLayout();
-
-
-        containerPanel.add(optionsScrollPane, "newline, grow 25, sx");
-        containerPanel.add(unknownOptionsScrollPane, "newline, grow 25, sx");
+        // Note: optionsScrollPane and detailPanel are already added by super.initLayout()
+        // unknownOptionsScrollPane is intentionally not added - it was for debugging
     }
 
     @Override
@@ -142,6 +160,12 @@ public class MultiSelectDialog extends AbstractDialog {
 
     @Override
     protected void handleDataFetchResult(Set<String> options) {
+        // Populate certificate map if supplier is available
+        if (certificateSupplier != null) {
+            var certificates = certificateSupplier.get();
+            populateCertificateMap(certificates);
+        }
+
         var data = new Object[options.size() + 1][2];
 
         data[0][SELECTED_COLUMN] = isDefaultSelected ? MirthTriStateCheckBox.CHECKED : MirthTriStateCheckBox.UNCHECKED;

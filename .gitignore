@@ -13,3 +13,6 @@ docker/conf
 docker/appdata
 
 tools/cert-revocation/mini-ca
+
+# Built artifact, not source.
+web-ui/tls-manager.war

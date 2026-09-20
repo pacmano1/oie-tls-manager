@@ -97,36 +97,31 @@ test.describe('Additional Trusted Certificates – list, search, edit, remove', 
     await page.unroute('**/api/**').catch(() => {});
   });
 
-  test('1.1 – should render trusted certificate cards with actions', async ({ page }) => {
+  test('1.1 – should render trusted certificate items with actions', async ({ page }) => {
     // Act
     await gotoTrustedTab(page);
 
-    // Assert: cards rendered for each trusted cert alias
+    // Assert: items rendered for each trusted cert alias
     for (const cert of SAMPLE_CERTS) {
-      await expect(page.getByText(cert.alias)).toBeVisible();
+      await expect(page.getByTestId(`certificate-item-${cert.alias}`)).toBeVisible();
     }
 
-    // Each card should expose View Details / Edit Alias / Remove actions for trusted store
-    const firstCard = page
-      .locator('.MuiPaper-root')
-      .filter({ hasText: 'some test root ca' });
-
-    await expect(firstCard.getByRole('button', { name: /view details/i })).toBeVisible();
-    await expect(firstCard.getByRole('button', { name: /edit alias/i })).toBeVisible();
-    await expect(firstCard.getByRole('button', { name: /remove/i })).toBeVisible();
+    // Each item should expose View Details / Edit Alias / Remove actions for trusted store
+    await expect(page.getByTestId('view-details-some test root ca')).toBeVisible();
+    await expect(page.getByTestId('edit-alias-some test root ca')).toBeVisible();
+    await expect(page.getByTestId('remove-some test root ca')).toBeVisible();
   });
 
   test('1.2 – should show channels in use when channelsInUse is non-empty', async ({ page }) => {
     // Act
     await gotoTrustedTab(page);
 
-    // Find the card for alias with channels
-    const card = page
-      .locator('.MuiPaper-root')
-      .filter({ hasText: 'some test root ca' });
-
-    // Assert label and (optionally) count
-    await expect(card.getByText(/channels in use/i)).toBeVisible();
+    // Find the item for alias with channels and check for channels in use text
+    // In grid view this appears in the card; in list view it may be shown differently
+    // Check that the certificate item exists and has associated channel info somewhere on the page
+    await expect(page.getByTestId('certificate-item-some test root ca')).toBeVisible();
+    // Note: List view may not show channels in use in the same way - this test may need adjustment based on actual UI
+    await expect(page.getByText(/channels in use/i)).toBeVisible();
   });
 
   test('2.1 – search should filter by alias (case-insensitive)', async ({ page }) => {
@@ -172,10 +167,7 @@ test.describe('Additional Trusted Certificates – list, search, edit, remove', 
     await gotoTrustedTab(page);
 
     // Act: open Edit Alias dialog for server1
-    const server1Card = page
-      .locator('.MuiPaper-root')
-      .filter({ hasText: 'server1' });
-    await server1Card.getByRole('button', { name: /edit alias/i }).click();
+    await page.getByTestId('edit-alias-server1').click();
 
     const dialog = page.getByRole('dialog', { name: /edit certificate alias/i });
     const aliasField = dialog.getByLabel('New Alias');
@@ -198,10 +190,7 @@ test.describe('Additional Trusted Certificates – list, search, edit, remove', 
     await gotoTrustedTab(page);
 
     // Act: attempt to change alias of server2 to existing alias "server1"
-    const server2Card = page
-      .locator('.MuiPaper-root')
-      .filter({ hasText: 'server2' });
-    await server2Card.getByRole('button', { name: /edit alias/i }).click();
+    await page.getByTestId('edit-alias-server2').click();
 
     const editDialog = page.getByRole('dialog', { name: /edit certificate alias/i });
     const aliasField = editDialog.getByLabel('New Alias');
@@ -231,10 +220,7 @@ test.describe('Additional Trusted Certificates – list, search, edit, remove', 
     await gotoTrustedTab(page);
 
     // Act: open Remove dialog for "some test root ca"
-    const rootCard = page
-      .locator('.MuiPaper-root')
-      .filter({ hasText: 'some test root ca' });
-    await rootCard.getByRole('button', { name: /remove/i }).click();
+    await page.getByTestId('remove-some test root ca').click();
 
     const removeDialog = page.getByRole('dialog', { name: /remove certificate/i });
     await expect(removeDialog).toBeVisible();

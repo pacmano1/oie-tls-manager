@@ -10,6 +10,10 @@ package org.openintegrationengine.tlsmanager.shared;
 public final class TLSPluginConstants {
     public static final String PLUGIN_POINTNAME = "TLS Manager";
 
+    // Separate category for certificate storage - not tied to plugin lifecycle
+    // This ensures certificates persist across plugin uninstall/reinstall
+    public static final String CERTIFICATE_STORAGE_CATEGORY = "oie-tls-certificates";
+
     public static final String SETTINGS_TABNAME_MAIN = "TLS Settings";
 
     public static final String PROPERTY_TRUST_BACKEND = "trust.backend";

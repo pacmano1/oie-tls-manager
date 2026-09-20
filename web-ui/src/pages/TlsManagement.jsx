@@ -17,7 +17,20 @@ import ImportCertificateChainDialogContent from '../components/ImportCertificate
 import CertificateDetailsDialog from '../components/CertificateDetailsDialog'
 import EditAliasDialog from '../components/EditAliasDialog'
 import RemoveCertificateDialog from '../components/RemoveCertificateDialog'
+import BackupRestoreDialog from '../components/BackupRestoreDialog'
 import { useNotification } from '../context/NotificationContext'
+import BackupIcon from '@mui/icons-material/Backup'
+
+const VIEW_MODE_KEY = 'tls-manager-view-mode'
+
+function getStoredViewMode() {
+  try {
+    const stored = localStorage.getItem(VIEW_MODE_KEY)
+    return stored === 'grid' ? 'grid' : 'list' // Default to list
+  } catch {
+    return 'list'
+  }
+}
 
 export default function TlsManagement() {
   const [params, setParams] = useSearchParams()
@@ -27,10 +40,20 @@ export default function TlsManagement() {
   const tabKey = useMemo(() => {
     return urlTab && tabKeys.includes(urlTab) ? urlTab : 'native'
   }, [urlTab, tabKeys])
-  
+
   const { all, counts, filterBy, loading, error, refetch, getCertificatesByStore } = useCertificates(tabKey)
   const { showSuccess, showError } = useNotification()
   const [search, setSearch] = useState('')
+  const [viewMode, setViewMode] = useState(getStoredViewMode)
+
+  const handleViewModeChange = (newMode) => {
+    setViewMode(newMode)
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, newMode)
+    } catch {
+      // Ignore localStorage errors
+    }
+  }
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [dialogTitle, setDialogTitle] = useState('')
@@ -46,6 +69,7 @@ export default function TlsManagement() {
   
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
   const [certificateToRemove, setCertificateToRemove] = useState(null)
+  const [backupDialogOpen, setBackupDialogOpen] = useState(false)
 
   const openDialog = ({ type, title, props = {} }) => {
     setDialogTitle(title)
@@ -118,6 +142,11 @@ export default function TlsManagement() {
     showSuccess(`Certificate "${certificateToRemove?.alias}" has been removed successfully`)
   }
 
+  const handleBackupRestoreSuccess = () => {
+    // Refresh all certificate data after restore
+    refetch()
+  }
+
   const openImportDialog = () => {
     const targetStore = tabKey === 'trusted' ? 'trusted' : 'private'
     if (targetStore === 'trusted') {
@@ -160,7 +189,7 @@ export default function TlsManagement() {
       actions: [
         { key: 'import', label: 'Import Certificate', color: 'info', onClick: () => openImportDialog() },
         { key: 'import-url', label: 'Import from URL', color: 'info', onClick: () => openDialog({ type: 'import-from-url', title: 'Import Certificate from URL', props: { targetStore: 'trusted' } }) },
-
+        { key: 'backup', label: 'Backup / Restore', color: 'secondary', onClick: () => setBackupDialogOpen(true) },
       ],
     },
     private: {
@@ -168,7 +197,7 @@ export default function TlsManagement() {
       actions: [
         { key: 'show-private-keys', label: showPrivateKeys ? 'Hide Private Keys' : 'Show Private Keys', color: 'warning', onClick: handleTogglePrivateKeys },
         { key: 'import-cert', label: 'Import Key Pair', color: 'info', onClick: () => openImportDialog() },
-
+        { key: 'backup', label: 'Backup / Restore', color: 'secondary', onClick: () => setBackupDialogOpen(true) },
       ],
     },
   }
@@ -180,52 +209,71 @@ export default function TlsManagement() {
       </Paper>
 
       <TabPanel value={tabIndex} index={0} sx={{ mt: 2 }}>
-        <StoreToolbar title={toolbarByTab.native.title} warning={toolbarByTab.native.warning} actions={toolbarByTab.native.actions} />
+        <StoreToolbar
+          title={toolbarByTab.native.title}
+          warning={toolbarByTab.native.warning}
+          actions={toolbarByTab.native.actions}
+          viewMode={viewMode}
+          onViewModeChange={handleViewModeChange}
+        />
         <SearchInput value={search} onChange={setSearch} />
         <Box sx={{ mt: 2 }}>
-          <CertificateList 
-            rows={visibleRows} 
-            loading={loading} 
-            error={error} 
+          <CertificateList
+            rows={visibleRows}
+            loading={loading}
+            error={error}
             onViewDetails={handleViewDetails}
             onExport={handleExport}
             onEditAlias={handleEditAlias}
             onRemove={handleRemove}
             showPrivateKeys={showPrivateKeys}
+            viewMode={viewMode}
           />
         </Box>
       </TabPanel>
 
       <TabPanel value={tabIndex} index={1} sx={{ mt: 2 }}>
-        <StoreToolbar title={toolbarByTab.trusted.title} actions={toolbarByTab.trusted.actions} />
+        <StoreToolbar
+          title={toolbarByTab.trusted.title}
+          actions={toolbarByTab.trusted.actions}
+          viewMode={viewMode}
+          onViewModeChange={handleViewModeChange}
+        />
         <SearchInput value={search} onChange={setSearch} />
         <Box sx={{ mt: 2 }}>
-          <CertificateList 
-            rows={visibleRows} 
-            loading={loading} 
-            error={error} 
+          <CertificateList
+            rows={visibleRows}
+            loading={loading}
+            error={error}
             onViewDetails={handleViewDetails}
             onExport={handleExport}
             onEditAlias={handleEditAlias}
             onRemove={handleRemove}
             showPrivateKeys={showPrivateKeys}
+            viewMode={viewMode}
           />
         </Box>
       </TabPanel>
 
       <TabPanel value={tabIndex} index={2} sx={{ mt: 2 }}>
-        <StoreToolbar title={toolbarByTab.private.title} actions={toolbarByTab.private.actions} />
+        <StoreToolbar
+          title={toolbarByTab.private.title}
+          actions={toolbarByTab.private.actions}
+          viewMode={viewMode}
+          onViewModeChange={handleViewModeChange}
+        />
         <SearchInput value={search} onChange={setSearch} />
         <Box sx={{ mt: 2 }}>
-          <CertificateList 
-            rows={visibleRows} 
-            loading={loading} 
-            error={error} 
+          <CertificateList
+            rows={visibleRows}
+            loading={loading}
+            error={error}
             onViewDetails={handleViewDetails}
             onExport={handleExport}
             onEditAlias={handleEditAlias}
             onRemove={handleRemove}
             showPrivateKeys={showPrivateKeys}
+            viewMode={viewMode}
           />
         </Box>
       </TabPanel>
@@ -288,6 +336,12 @@ export default function TlsManagement() {
         certificate={certificateToRemove}
         currentCertificates={certificateToRemove ? getCertificatesByStore(certificateToRemove.store) : null}
         onSuccess={handleRemoveSuccess}
+      />
+
+      <BackupRestoreDialog
+        open={backupDialogOpen}
+        onClose={() => setBackupDialogOpen(false)}
+        onRestoreSuccess={handleBackupRestoreSuccess}
       />
 
     </Box>

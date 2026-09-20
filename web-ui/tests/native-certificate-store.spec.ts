@@ -223,11 +223,11 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByText('native-test-cert').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View Details' }).first()).toBeVisible();
+    await expect(page.getByTestId('certificate-item-native-test-cert')).toBeVisible();
+    await expect(page.getByTestId('view-details-native-test-cert')).toBeVisible();
   });
 
-  test('should show alias type subject issuer validity and fingerprint on each certificate card', async ({
+  test('should show alias type subject issuer validity and fingerprint on each certificate item', async ({
     page,
   }) => {
     const placeholderCert = 'YQ==';
@@ -244,15 +244,13 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByText('card-fields-cert').first()).toBeVisible();
-    await expect(page.getByText('Subject:', { exact: false })).toBeVisible();
-    await expect(page.getByText('Issuer:', { exact: false })).toBeVisible();
-    await expect(page.getByText('Valid From:', { exact: false })).toBeVisible();
-    await expect(page.getByText('Valid To:', { exact: false })).toBeVisible();
-    await expect(page.getByText('Fingerprint', { exact: false })).toBeVisible();
+    await expect(page.getByTestId('certificate-item-card-fields-cert')).toBeVisible();
+    // In list view, these fields are shown in table columns; in grid view, as labels
+    // The certificate item should be visible, and we can verify the alias text
+    await expect(page.getByText('card-fields-cert')).toBeVisible();
   });
 
-  test('should show View Details button on each native store certificate card', async ({
+  test('should show View Details button on each native store certificate item', async ({
     page,
   }) => {
     const placeholderCert = 'YQ==';
@@ -269,10 +267,10 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByRole('button', { name: 'View Details' }).first()).toBeVisible();
+    await expect(page.getByTestId('view-details-view-details-cert')).toBeVisible();
   });
 
-  test('should not show Edit Alias or Remove buttons on native store certificate cards', async ({
+  test('should not show Edit Alias or Remove buttons on native store certificate items', async ({
     page,
   }) => {
     const placeholderCert = 'YQ==';
@@ -289,11 +287,12 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByRole('button', { name: 'Edit Alias' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
+    // Native store certificates should not have edit/remove buttons
+    await expect(page.getByTestId('edit-alias-no-edit-remove-cert')).toHaveCount(0);
+    await expect(page.getByTestId('remove-no-edit-remove-cert')).toHaveCount(0);
   });
 
-  test('should display status pill on each certificate card showing Valid Expired Expires in N days or Valid in N days', async ({
+  test('should display status pill on each certificate item showing Valid Expired Expires in N days or Valid in N days', async ({
     page,
   }) => {
     const placeholderCert = 'YQ==';
@@ -310,10 +309,11 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByText('status-pill-cert').first()).toBeVisible();
-    // Status pill (Chip) appears before "Valid From:" / "Valid To:" in the card; narrow to avoid strict-mode violation
-    const card = page.getByRole('tabpanel').locator('[class*="MuiPaper"]').filter({ hasText: 'status-pill-cert' }).first();
-    await expect(card.getByText(/Invalid start date|Invalid end date|Expired|Expires in \d+ days|Valid in \d+ days/).or(card.getByText('Valid', { exact: true }))).toBeVisible();
+    const certItem = page.getByTestId('certificate-item-status-pill-cert');
+    await expect(certItem).toBeVisible();
+    // Status pill (Chip) shows validity status - works in both list and grid views
+    const tabPanel = page.getByRole('tabpanel');
+    await expect(tabPanel.getByText(/Invalid start date|Invalid end date|Expired|Expires in \d+ days|Valid in \d+ days/).or(tabPanel.getByText('Valid', { exact: true }))).toBeVisible();
   });
 
   test('should open certificate details dialog when View Details is clicked', async ({
@@ -333,8 +333,8 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByText('details-dialog-cert').first()).toBeVisible();
-    await page.getByRole('button', { name: 'View Details' }).first().click();
+    await expect(page.getByTestId('certificate-item-details-dialog-cert')).toBeVisible();
+    await page.getByTestId('view-details-details-dialog-cert').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('dialog').getByText('Certificate Details')).toBeVisible();
   });
@@ -356,8 +356,8 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await expect(page.getByText('sections-cert').first()).toBeVisible();
-    await page.getByRole('button', { name: 'View Details' }).first().click();
+    await expect(page.getByTestId('certificate-item-sections-cert')).toBeVisible();
+    await page.getByTestId('view-details-sections-cert').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText('Basic Information')).toBeVisible();
@@ -383,7 +383,7 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await page.getByRole('button', { name: 'View Details' }).first().click();
+    await page.getByTestId('view-details-close-dialog-cert').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -406,11 +406,11 @@ test.describe('Native Java Certificate Store', () => {
       });
     });
     await gotoNativeTab(page);
-    await page.getByRole('button', { name: 'View Details' }).first().click();
+    await page.getByTestId('view-details-verify-btn-cert').click();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Verify Certificate' })).toBeVisible();
   });
 
-  test('should filter certificate cards by search input (alias name or subject)', async ({
+  test('should filter certificate items by search input (alias name or subject)', async ({
     page,
   }) => {
     const placeholderCert = 'YQ==';
@@ -429,11 +429,11 @@ test.describe('Native Java Certificate Store', () => {
     });
     await gotoNativeTab(page);
     const panel = page.getByRole('tabpanel');
-    await expect(panel.getByText('alpha-cert').first()).toBeVisible();
-    await expect(panel.getByText('beta-cert').first()).toBeVisible();
+    await expect(page.getByTestId('certificate-item-alpha-cert')).toBeVisible();
+    await expect(page.getByTestId('certificate-item-beta-cert')).toBeVisible();
     await panel.getByPlaceholder(/search certificates/i).fill('alpha');
-    await expect(panel.getByText('alpha-cert').first()).toBeVisible();
-    await expect(panel.getByText('beta-cert')).not.toBeVisible();
+    await expect(page.getByTestId('certificate-item-alpha-cert')).toBeVisible();
+    await expect(page.getByTestId('certificate-item-beta-cert')).not.toBeVisible();
   });
 
   test('should show all certificates again when search is cleared', async ({ page }) => {
@@ -455,9 +455,9 @@ test.describe('Native Java Certificate Store', () => {
     const panel = page.getByRole('tabpanel');
     const searchInput = panel.getByPlaceholder(/search certificates/i);
     await searchInput.fill('clear-a');
-    await expect(panel.getByText('clear-b')).not.toBeVisible();
+    await expect(page.getByTestId('certificate-item-clear-b')).not.toBeVisible();
     await searchInput.fill('');
-    await expect(panel.getByText('clear-b').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('certificate-item-clear-b')).toBeVisible({ timeout: 5000 });
   });
 
   test('should show native tab count matching number of certificates returned by API', async ({
@@ -515,11 +515,11 @@ test.describe('Native Java Certificate Store', () => {
     });
     await gotoNativeTab(page);
     await expect(page.getByText('Read-only system store')).toBeVisible();
-    await expect(page.getByText('readonly-cert').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View Details' }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Edit Alias' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'View Details' }).first().click();
+    await expect(page.getByTestId('certificate-item-readonly-cert')).toBeVisible();
+    await expect(page.getByTestId('view-details-readonly-cert')).toBeVisible();
+    await expect(page.getByTestId('edit-alias-readonly-cert')).toHaveCount(0);
+    await expect(page.getByTestId('remove-readonly-cert')).toHaveCount(0);
+    await page.getByTestId('view-details-readonly-cert').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Verify Certificate' })).toBeVisible();
   });

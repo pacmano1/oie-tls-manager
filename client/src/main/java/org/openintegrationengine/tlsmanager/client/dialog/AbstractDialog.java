@@ -15,12 +15,16 @@ import net.miginfocom.swing.MigLayout;
 import org.apache.commons.lang3.StringUtils;
 import org.jdesktop.swingx.decorator.HighlighterFactory;
 
+import org.openintegrationengine.tlsmanager.client.panel.CertificateDetailPanel;
+import org.openintegrationengine.tlsmanager.shared.models.TrustedCertificate;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
 import javax.swing.RowFilter;
 import javax.swing.SwingWorker;
@@ -28,12 +32,20 @@ import javax.swing.WindowConstants;
 import javax.swing.border.TitledBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.event.ListSelectionEvent;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.table.TableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -57,6 +69,11 @@ public abstract class AbstractDialog extends MirthDialog {
     protected JButton okButton;
     protected JButton cancelButton;
 
+    protected CertificateDetailPanel detailPanel;
+    protected JSplitPane splitPane;
+    protected Map<String, TrustedCertificate> certificateMap;
+    protected Supplier<List<TrustedCertificate>> certificateSupplier;
+
     protected static final int SELECTED_COLUMN = 0;
     protected static final int NAME_COLUMN = 1;
 
@@ -71,9 +88,20 @@ public abstract class AbstractDialog extends MirthDialog {
         Supplier<Set<String>> dataSupplier,
         boolean shouldShowAllSelects
     ) {
+        this(windowTitle, dataSupplier, shouldShowAllSelects, null);
+    }
+
+    public AbstractDialog(
+        String windowTitle,
+        Supplier<Set<String>> dataSupplier,
+        boolean shouldShowAllSelects,
+        Supplier<List<TrustedCertificate>> certificateSupplier
+    ) {
         super(PlatformUI.MIRTH_FRAME, windowTitle, true);
         this.dataSupplier = dataSupplier;
         this.shouldShowAllSelects = shouldShowAllSelects;
+        this.certificateSupplier = certificateSupplier;
+        this.certificateMap = new HashMap<>();
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(getOwner());
@@ -178,6 +206,20 @@ public abstract class AbstractDialog extends MirthDialog {
 
         optionsScrollPane = new JScrollPane(optionsTable);
 
+        // Initialize certificate detail panel if certificate supplier is provided
+        if (certificateSupplier != null) {
+            detailPanel = new CertificateDetailPanel();
+
+            optionsTable.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
+                @Override
+                public void valueChanged(ListSelectionEvent e) {
+                    if (!e.getValueIsAdjusting()) {
+                        updateDetailPanel();
+                    }
+                }
+            });
+        }
+
         okButton = new JButton("OK");
 
         cancelButton = new JButton("Cancel");
@@ -187,7 +229,7 @@ public abstract class AbstractDialog extends MirthDialog {
     protected void initLayout() {
         setLayout(new MigLayout("insets 8, novisualpadding, hidemode 3, fill", "", "[grow][][]"));
 
-        containerPanel.setLayout(new MigLayout("insets 8, novisualpadding, hidemode 3, fill", "[]13[grow]", "[][][][][][][][][grow]"));
+        containerPanel.setLayout(new MigLayout("insets 8, novisualpadding, hidemode 3, fill", "[]13[grow]", "[][][grow]"));
 
         containerPanel.add(optionFilterLabel, "right, split 5");
         containerPanel.add(optionFilterField, "w 100:350");
@@ -198,7 +240,36 @@ public abstract class AbstractDialog extends MirthDialog {
             containerPanel.add(deselectAllLabel);
         }
 
-        containerPanel.add(optionsScrollPane, "newline, grow 25, sx");
+        if (detailPanel != null) {
+            // Set minimum sizes only - let resize weight handle proportions
+            optionsScrollPane.setMinimumSize(new Dimension(100, 80));
+            detailPanel.setMinimumSize(new Dimension(100, 120));
+
+            // Use JSplitPane for resizable panes (40% table, 60% details)
+            splitPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, optionsScrollPane, detailPanel);
+            splitPane.setResizeWeight(0.4);
+            splitPane.setDividerSize(8);
+            splitPane.setContinuousLayout(true);
+            splitPane.setBorder(null);
+            splitPane.setOneTouchExpandable(true);
+
+            // Set divider location after component is shown
+            addComponentListener(new ComponentAdapter() {
+                private boolean initialized = false;
+                @Override
+                public void componentShown(ComponentEvent e) {
+                    if (!initialized) {
+                        initialized = true;
+                        // Set initial divider at 40% from top
+                        splitPane.setDividerLocation(0.4);
+                    }
+                }
+            });
+
+            containerPanel.add(splitPane, "newline, grow, push, sx");
+        } else {
+            containerPanel.add(optionsScrollPane, "newline, grow, push, sx");
+        }
 
         add(containerPanel, "grow, push");
 
@@ -206,6 +277,12 @@ public abstract class AbstractDialog extends MirthDialog {
 
         add(okButton, "newline, w 50!, sx, right, split");
         add(cancelButton, "w 50!");
+
+        // Set minimum dialog size when detail panel is present
+        if (detailPanel != null) {
+            setMinimumSize(new Dimension(500, 500));
+            setPreferredSize(new Dimension(600, 550));
+        }
     }
 
     protected void formatTable() {
@@ -242,4 +319,35 @@ public abstract class AbstractDialog extends MirthDialog {
     }
 
     protected abstract void handleDataFetchResult(Set<String> options);
+
+    protected void updateDetailPanel() {
+        if (detailPanel == null) {
+            return;
+        }
+
+        int selectedRow = optionsTable.getSelectedRow();
+        if (selectedRow < 0) {
+            detailPanel.clearDetails();
+            return;
+        }
+
+        int modelRow = optionsTable.convertRowIndexToModel(selectedRow);
+        var alias = (String) optionsTable.getModel().getValueAt(modelRow, NAME_COLUMN);
+
+        var certificate = certificateMap.get(alias);
+        if (certificate != null) {
+            detailPanel.updateCertificate(certificate);
+        } else {
+            detailPanel.clearDetails();
+        }
+    }
+
+    protected void populateCertificateMap(List<TrustedCertificate> certificates) {
+        certificateMap.clear();
+        if (certificates != null) {
+            for (var cert : certificates) {
+                certificateMap.put(cert.getAlias(), cert);
+            }
+        }
+    }
 }
